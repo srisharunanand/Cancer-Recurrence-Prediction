@@ -12,10 +12,13 @@ Example patients, risk tiers, a SHAP explanation and a Cox-based recurrence-free
 <img width="1917" height="915" alt="image" src="https://github.com/user-attachments/assets/9eefd3dd-f7cc-4423-88ee-79405c4fe648" />
 <img width="1917" height="910" alt="image" src="https://github.com/user-attachments/assets/b7c08141-5019-4351-a1dd-1eaabb4b4b61" />
 <img width="1917" height="911" alt="image" src="https://github.com/user-attachments/assets/e10d1ed2-ce18-415c-bbe9-4921ef74b8c1" />
-Example	Risk tier	Recurrence-free at 5 yrs	at 10 yrs
-Low	Lower	89%	81%
-Moderate	Moderate	81%	70%
-High	High	40%	21%
+
+| Example | Risk tier | Recurrence-free at 5 yrs | Recurrence-free at 10 yrs |
+| :--- | :--- | :---: | :---: |
+| Low | Lower | 89% | 81% |
+| Moderate | Moderate | 81% | 70% |
+| High | High | 40% | 21% |
+
 <img width="1917" height="907" alt="image" src="https://github.com/user-attachments/assets/2989b23c-9774-4f69-8caa-799291cc9278" />
 
 
