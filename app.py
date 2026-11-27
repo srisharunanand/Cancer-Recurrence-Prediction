@@ -47,7 +47,14 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+BIG_SIZE = "3rem"   # change this one number to resize every result number
 
+def big_number(label, value):
+    st.markdown(
+        f'<div style="font-size:1.1rem;opacity:0.8;">{label}</div>'
+        f'<div style="font-size:{BIG_SIZE};font-weight:700;line-height:1.1;">{value}</div>',
+        unsafe_allow_html=True,
+    )
 @st.cache_resource
 def load_artifacts():
     artifact_dir = Path(__file__).resolve().parent
@@ -63,16 +70,7 @@ def load_artifacts():
 
 
 model, scaler, means, feature_names = load_artifacts()
-@st.cache_resource
-def load_cox():
-    try:
-        return joblib.load(Path(__file__).resolve().parent / "cox_model.pkl")
-    except Exception:
-        return None
 
-
-cox_model = load_cox()
-COX_ON_SCALED = False  # set True if the Kaggle check showed means near 0
 
 # ---------- Form defaults and examples ----------
 DEFAULTS = {
@@ -227,11 +225,7 @@ with tab_predict:
         st.subheader("Prediction Result")
         col_a, col_b = st.columns(2)
         with col_a:
-            st.markdown(
-                f'<div style="font-size:1.1rem;opacity:0.8;">Risk Score</div>'
-                f'<div style="font-size:4rem;font-weight:700;line-height:1.1;">{probability*100:.1f}%</div>',
-                unsafe_allow_html=True,
-            )
+            big_number("Risk Score", f"{probability*100:.1f}%")
 
         with col_b:
             if risk_label == "HIGH RISK":
@@ -267,43 +261,9 @@ with tab_predict:
         with left:
             st.pyplot(fig, alt="SHAP waterfall explanation of the prediction")
         plt.close()
+       
+        # ---------- Time to recurrence (Cox model) ----------
         st.subheader("Estimated time to recurrence")
-        if cox_model is None:
-            st.info("Survival model not available.")
-        else:
-            cox_row = (input_data if COX_ON_SCALED else raw_input)[feature_names]
-            surv = cox_model.predict_survival_function(cox_row)
-            times_pts = [60, 120]
-            s_at = cox_model.predict_survival_function(cox_row, times=times_pts).iloc[:, 0]
-
-            c1, c2 = st.columns(2)
-            c1.markdown(
-                f'<div style="font-size:1.1rem;opacity:0.8;">Recurrence-free at 5 years</div>'
-                f'<div style="font-size:3rem;font-weight:700;line-height:1.1;">{s_at.loc[60]*100:.0f}%</div>',
-                unsafe_allow_html=True,
-            )
-            c2.markdown(
-                f'<div style="font-size:1.1rem;opacity:0.8;">Recurrence-free at 10 years</div>'
-                f'<div style="font-size:3rem;font-weight:700;line-height:1.1;">{s_at.loc[120]*100:.0f}%</div>',
-                unsafe_allow_html=True,
-            )
-
-            fig2, ax2 = plt.subplots(figsize=(6, 3))
-            ax2.step(surv.index, surv.iloc[:, 0], where="post")
-            ax2.set_xlabel("Months since diagnosis")
-            ax2.set_ylabel("Probability of no recurrence")
-            ax2.set_ylim(0, 1.02)
-            ax2.grid(alpha=0.3)
-            left2, _ = st.columns([3, 2])
-            with left2:
-                st.pyplot(fig2)
-            plt.close()
-            st.caption(
-                "Cox model estimate (C-index 0.66). Curves for individual patients are "
-                "approximate and should be read as relative risk over time."
-            )
-                    # ---------- Time to recurrence (Cox model) ----------
-        st.subheader("Estimated recurrence-free probability over time")
 
         cox = json.loads((Path(__file__).resolve().parent / "cox_export.json").read_text())
         raw = {
@@ -330,21 +290,30 @@ with tab_predict:
             return float(surv[t <= m][-1]) if (t <= m).any() else 1.0
 
         below = np.where(surv <= 0.5)[0]
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Recurrence-free at 5 years", f"{surv_at(60)*100:.0f}%")
-        c2.metric("Recurrence-free at 10 years", f"{surv_at(120)*100:.0f}%")
-        c3.metric("Median recurrence-free time",
-                  f"{t[below[0]]/12:.1f} years" if len(below) else "Not reached")
+        median_txt = f"{t[below[0]]/12:.1f} yrs" if len(below) else "Not reached"
 
-        fig2, ax2 = plt.subplots(figsize=(8, 4))
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            big_number("Recurrence-free at 5 years", f"{surv_at(60)*100:.0f}%")
+        with c2:
+            big_number("Recurrence-free at 10 years", f"{surv_at(120)*100:.0f}%")
+        with c3:
+            big_number("Median recurrence-free time", median_txt)
+
+        fig2, ax2 = plt.subplots(figsize=(10, 6))
         ax2.step(t / 12, surv, where="post")
         ax2.set_xlabel("Years since treatment")
         ax2.set_ylabel("Recurrence-free probability")
         ax2.set_ylim(0, 1.02)
         ax2.grid(True, alpha=0.3)
-        st.pyplot(fig2, alt="Estimated recurrence-free survival curve")
+        left2, _ = st.columns([3, 2])
+        with left2:
+            st.pyplot(fig2, alt="Estimated recurrence-free survival curve")
         plt.close()
-        st.caption("Cox model estimate (C-index 0.66). It is an average pattern from METABRIC patients with similar features, not an individual forecast.")
+        st.caption(
+            "Cox model estimate (C-index 0.66). It is an average pattern from METABRIC "
+            "patients with similar features, not an individual forecast."
+        )
         st.markdown("---")
         st.warning("⚠️ Disclaimer: This is a research prototype and not a clinical decision making tool. Always consult a qualified medical professional.")
 
