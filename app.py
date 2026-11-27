@@ -5,7 +5,8 @@ import joblib
 import pandas as pd
 import shap
 import matplotlib.pyplot as plt
-
+import numpy as np
+import json
 st.set_page_config(
     page_title="Cancer Recurrence Prediction",
     page_icon="🏥",
@@ -301,6 +302,49 @@ with tab_predict:
                 "Cox model estimate (C-index 0.66). Curves for individual patients are "
                 "approximate and should be read as relative risk over time."
             )
+                    # ---------- Time to recurrence (Cox model) ----------
+        st.subheader("Estimated recurrence-free probability over time")
+
+        cox = json.loads((Path(__file__).resolve().parent / "cox_export.json").read_text())
+        raw = {
+            "Age at Diagnosis": age,
+            "Tumor Size": tumor_size,
+            "Neoplasm Histologic Grade": grade,
+            "Lymph nodes examined positive": lymph_nodes,
+            "Nottingham prognostic index": npi,
+            "ER Status": 1 if er_status == "Positive" else 0,
+            "HER2 Status": 1 if her2_status == "Positive" else 0,
+            "PR Status": 1 if pr_status == "Positive" else 0,
+            "Chemotherapy": 1 if chemo == "Yes" else 0,
+            "Hormone Therapy": 1 if hormone == "Yes" else 0,
+            "Radio Therapy": 1 if radio == "Yes" else 0,
+            "Type of Breast Surgery": 1 if surgery == "Mastectomy" else 0,
+            "Mutation Count": mutation_count,
+        }
+        xv = np.array([raw[f] for f in cox["features"]], dtype=float)
+        hazard = np.exp((xv - np.array(cox["norm_mean"])) @ np.array(cox["beta"]))
+        t = np.array(cox["timeline"])
+        surv = np.array(cox["baseline_survival"]) ** hazard
+
+        def surv_at(m):
+            return float(surv[t <= m][-1]) if (t <= m).any() else 1.0
+
+        below = np.where(surv <= 0.5)[0]
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Recurrence-free at 5 years", f"{surv_at(60)*100:.0f}%")
+        c2.metric("Recurrence-free at 10 years", f"{surv_at(120)*100:.0f}%")
+        c3.metric("Median recurrence-free time",
+                  f"{t[below[0]]/12:.1f} years" if len(below) else "Not reached")
+
+        fig2, ax2 = plt.subplots(figsize=(8, 4))
+        ax2.step(t / 12, surv, where="post")
+        ax2.set_xlabel("Years since treatment")
+        ax2.set_ylabel("Recurrence-free probability")
+        ax2.set_ylim(0, 1.02)
+        ax2.grid(True, alpha=0.3)
+        st.pyplot(fig2, alt="Estimated recurrence-free survival curve")
+        plt.close()
+        st.caption("Cox model estimate (C-index 0.66). It is an average pattern from METABRIC patients with similar features, not an individual forecast.")
         st.markdown("---")
         st.warning("⚠️ Disclaimer: This is a research prototype and not a clinical decision making tool. Always consult a qualified medical professional.")
 
