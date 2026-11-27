@@ -64,4 +64,4 @@ Overall recurrence rate: 40.4%.
 Python, scikit-learn, XGBoost, SHAP, lifelines, Streamlit
 
 ## Notebook
-(add your public Kaggle link here)
+https://www.kaggle.com/code/srisharunanand/cancer-recurrence-model
